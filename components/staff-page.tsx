@@ -283,8 +283,9 @@ export default function StaffPage() {
             </div>
           </div>
           {activeStaff.map((s) => (
-            <div className="expense-row" key={s.id}>
+            <div className="expense-row staff-member-row" key={s.id}>
               <ButtonBase
+                className="staff-member-button"
                 onClick={() => openStaffDetails(s)}
                 aria-label={`Xem giờ làm và tiền công của ${s.name}`}
                 sx={{ display: 'flex', flex: 1, minWidth: 0, gap: 1.25, justifyContent: 'flex-start', textAlign: 'left', borderRadius: 2, p: 0.5 }}
@@ -297,41 +298,45 @@ export default function StaffPage() {
                   <div className="expense-meta">{s.phone || 'Chưa có số điện thoại'}</div>
                 </div>
               </ButtonBase>
-              <Stack direction="row" spacing={1} alignItems="center" sx={{ flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-                <span className={`status ${owedFor(s) > 0 ? 'deposit' : 'paid'}`}>
-                  {owedFor(s) > 0 ? `Còn trả ${money(owedFor(s))}` : 'Đã trả đủ'}
-                </span>
-                <span className="expense-meta">
-                  {payroll[s.id]?.paidThrough ? `Đã trả đến ${shortDate(payroll[s.id].paidThrough!)}` : 'Chưa xác định ngày đã trả đến'}
-                </span>
-                <Button
-                  size="small"
-                  variant="outlined"
-                  startIcon={<Payments />}
-                  disabled={owedFor(s) <= 0}
-                  onClick={() => { setPayingStaff(s); setPaymentAmount(String(owedFor(s))); }}
-                >
-                  Trả tiền
-                </Button>
-              </Stack>
-              <div className="staff-actions">
-                <button
-                  className="secondary-button"
-                  aria-label={`Sửa nhân sự ${s.name}`}
-                  title="Sửa nhân sự"
-                  onClick={() => { setEditing(s); setModal('staff'); }}
-                >
-                  <Edit fontSize="small" />
-                </button>
-                <button
-                  className="secondary-button danger-button"
-                  aria-label={`Xóa nhân sự ${s.name}`}
-                  title={owedFor(s) > 0 ? 'Thanh toán đủ tiền công trước khi xóa' : 'Xóa nhân sự'}
-                  disabled={owedFor(s) > 0}
-                  onClick={() => setDeleteTarget({ type: 'staff', person: s })}
-                >
-                  <Delete fontSize="small" />
-                </button>
+              <div className="staff-member-controls">
+                <Stack className="staff-member-payroll" direction="row" spacing={1} alignItems="center" sx={{ flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                  <span className={`status ${owedFor(s) > 0 ? 'deposit' : 'paid'}`}>
+                    {owedFor(s) > 0 ? `Còn trả ${money(owedFor(s))}` : 'Đã trả đủ'}
+                  </span>
+                  <span className="expense-meta">
+                    {payroll[s.id]?.paidThrough ? `Đã trả đến ${shortDate(payroll[s.id].paidThrough!)}` : 'Chưa xác định ngày đã trả đến'}
+                  </span>
+                  <Button
+                    className="staff-pay-button"
+                    size="small"
+                    variant="outlined"
+                    startIcon={<Payments />}
+                    aria-label={`Trả tiền cho ${s.name}`}
+                    disabled={owedFor(s) <= 0}
+                    onClick={() => { setPayingStaff(s); setPaymentAmount(String(owedFor(s))); }}
+                  >
+                    <span className="staff-pay-label">Trả tiền</span>
+                  </Button>
+                </Stack>
+                <div className="staff-actions">
+                  <button
+                    className="secondary-button"
+                    aria-label={`Sửa nhân sự ${s.name}`}
+                    title="Sửa nhân sự"
+                    onClick={() => { setEditing(s); setModal('staff'); }}
+                  >
+                    <Edit fontSize="small" />
+                  </button>
+                  <button
+                    className="secondary-button danger-button"
+                    aria-label={`Xóa nhân sự ${s.name}`}
+                    title={owedFor(s) > 0 ? 'Thanh toán đủ tiền công trước khi xóa' : 'Xóa nhân sự'}
+                    disabled={owedFor(s) > 0}
+                    onClick={() => setDeleteTarget({ type: 'staff', person: s })}
+                  >
+                    <Delete fontSize="small" />
+                  </button>
+                </div>
               </div>
             </div>
           ))}

@@ -370,6 +370,18 @@ a {
   display: flex;
   gap: 6px;
 }
+.staff-member-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.staff-member-payroll {
+  min-width: 0;
+}
+.staff-member-controls > .staff-actions {
+  flex: 0 0 auto;
+}
 .expense-icon {
   width: 34px;
   height: 34px;
@@ -1034,13 +1046,65 @@ a {
   .expense-row {
     min-width: 0;
   }
-  .expense-row .MuiStack-root {
-    width: 100%;
-    justify-content: space-between;
+  .staff-member-row {
+    flex-wrap: wrap;
+    align-items: flex-start;
   }
-  .expense-row > .staff-actions {
+  .staff-member-row > .staff-member-button {
+    flex: 1 1 100% !important;
     width: 100%;
+  }
+  .staff-member-controls {
+    display: flex;
+    flex: 1 1 100%;
+    width: 100%;
+    min-width: 0;
+    align-items: center;
+    gap: 8px;
+  }
+  .staff-member-controls .staff-member-payroll {
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    overflow: hidden;
+  }
+  .staff-member-payroll .status {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+  .staff-member-payroll .expense-meta {
+    flex: 1 1 0;
+    min-width: 0;
+    margin-top: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .staff-member-controls > .staff-actions {
+    flex: 0 0 auto;
+    width: auto;
     justify-content: flex-end;
+  }
+  .staff-pay-button {
+    flex: 0 0 auto;
+    width: 36px;
+    min-width: 36px !important;
+    height: 36px;
+    padding: 5px !important;
+  }
+  .staff-pay-button .MuiButton-startIcon {
+    margin-right: 0;
+    margin-left: 0;
+  }
+  .staff-pay-label {
+    display: none;
+  }
+  .staff-member-controls .secondary-button {
+    width: 36px;
+    height: 36px;
+    padding: 0;
   }
   .expense-info {
     min-width: 0;
@@ -1113,6 +1177,22 @@ a {
   }
   .metric-value {
     font-size: 17px;
+  }
+  .staff-member-controls {
+    gap: 5px;
+  }
+  .staff-member-controls .staff-actions {
+    gap: 4px;
+  }
+  .staff-member-controls .secondary-button,
+  .staff-pay-button {
+    width: 32px;
+    min-width: 32px !important;
+    height: 32px;
+  }
+  .staff-member-payroll .status {
+    padding: 5px 6px;
+    font-size: 10px;
   }
   .panel {
     padding: 13px;
