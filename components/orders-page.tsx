@@ -40,6 +40,7 @@ export default function OrdersPage() {
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('Tất cả trạng thái');
   const [day, setDay] = useState('');
+  const [selectedMonth, setSelectedMonth] = useState(() => dayjs().format('YYYY-MM'));
   const [page, setPage] = useState(1);
   const [modal, setModal] = useState(false);
   const [paymentFor, setPaymentFor] = useState<Order | null>(null);
@@ -64,11 +65,13 @@ export default function OrdersPage() {
         (o) =>
           (o.customer_name.toLowerCase().includes(query.toLowerCase()) ||
             (o.phone || '').includes(query)) &&
+          o.order_date.startsWith(selectedMonth) &&
           (!day || o.order_date === day) &&
           (filter === 'Tất cả trạng thái' || o.status === filter),
       ),
-    [items, query, filter, day],
+    [items, query, filter, day, selectedMonth],
   );
+  const monthItems = items.filter((o) => o.order_date.startsWith(selectedMonth));
   const pageCount = Math.ceil(visible.length / 20);
   const paged = visible.slice((page - 1) * 20, page * 20);
   const exportCsv = () => {
@@ -248,17 +251,39 @@ export default function OrdersPage() {
           Đang dùng dữ liệu xem thử. Kết nối Supabase để tạo và lưu đơn hàng thật.
         </div>
       )}
+      <section className="panel" style={{ marginBottom: 18, padding: 16 }}>
+        <div className="panel-header" style={{ marginBottom: 0 }}>
+          <div>
+            <h2 className="panel-title">Tổng kết tháng {dayjs(`${selectedMonth}-01`).format('MM/YYYY')}</h2>
+            <div className="panel-note">Tổng quan đơn hàng trong tháng được chọn</div>
+          </div>
+          <LocalizationProvider dateAdapter={AdapterDayjs} adapterLocale="en-gb">
+            <MuiDatePicker
+              label="Chọn tháng"
+              views={['year', 'month']}
+              openTo="month"
+              format="MM/YYYY"
+              value={dayjs(`${selectedMonth}-01`)}
+              maxDate={dayjs().startOf('month')}
+              onChange={(date) => {
+                if (date?.isValid()) {
+                  setSelectedMonth(date.format('YYYY-MM'));
+                  setDay('');
+                  setPage(1);
+                }
+              }}
+              slotProps={{ textField: { size: 'small', sx: { width: 170, '& .MuiInputBase-root': { height: 40 } } } }}
+            />
+          </LocalizationProvider>
+        </div>
+      </section>
       <div className="metric-grid" style={{ marginBottom: 18 }}>
-        {day ? (
-          <Mini label="Số đơn trong ngày" val={String(items.filter((o) => o.order_date === day).length)} />
-        ) : (
-          <Mini label="Tổng đơn đang theo dõi" val={String(items.length)} />
-        )}
-        <Mini label="Tổng phải thu" val={money(visible.reduce((a, o) => a + o.total_due, 0))} />
-        <Mini label="Đã thực thu" val={money(visible.reduce((a, o) => a + o.amount_paid, 0))} />
+        <Mini label="Số đơn trong tháng" val={String(monthItems.length)} />
+        <Mini label="Tổng phải thu" val={money(monthItems.reduce((a, o) => a + o.total_due, 0))} />
+        <Mini label="Đã thực thu" val={money(monthItems.reduce((a, o) => a + o.amount_paid, 0))} />
         <Mini
           label="Còn phải thu"
-          val={money(visible.reduce((a, o) => a + Math.max(0, o.total_due - o.amount_paid), 0))}
+          val={money(monthItems.reduce((a, o) => a + Math.max(0, o.total_due - o.amount_paid), 0))}
         />
       </div>
       <section className="panel">

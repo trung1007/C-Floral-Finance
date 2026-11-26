@@ -2,6 +2,12 @@
 
 Single-operator finance app; design for future multi-user support without implementing authentication or roles unless requested.
 
+## Communication
+- In this project, communicate with the user in English by default.
+- Keep English replies simple and easy to understand.
+- If a request written in English is unclear or could mean different things, ask a short clarifying question before acting on the unclear part.
+- If the user's intent is clear despite minor English mistakes, proceed without correcting them unless they ask for corrections.
+
 ## Repository map
 - `app/`: Next.js App Router; shared CSS and color tokens in `app/global.css`.
 - `components/`: business UI.

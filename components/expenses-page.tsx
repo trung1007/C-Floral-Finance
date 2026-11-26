@@ -41,6 +41,7 @@ export default function ExpensesPage() {
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('Tất cả khoản chi');
   const [day, setDay] = useState('');
+  const [selectedMonth, setSelectedMonth] = useState(() => dayjs().format('YYYY-MM'));
   const [page, setPage] = useState(1);
   const [modal, setModal] = useState(false);
   const [editing, setEditing] = useState<Expense | null>(null);
@@ -57,17 +58,19 @@ export default function ExpensesPage() {
       items.filter(
         (x) =>
           (filter === 'Tất cả khoản chi' || expenseGroup(x) === filter) &&
+          x.expense_date.startsWith(selectedMonth) &&
           (!day || x.expense_date === day) &&
           `${x.description} ${expenseGroup(x)}`
             .toLowerCase()
             .includes(query.toLowerCase()),
       ),
-    [items, query, filter, day],
+    [items, query, filter, day, selectedMonth],
   );
   const pageCount = Math.ceil(visible.length / 20);
   const paged = visible.slice((page - 1) * 20, page * 20);
-  const flower = visible.filter((x) => x.kind === 'flower').reduce((a, x) => a + x.amount, 0),
-    other = visible.filter((x) => x.kind !== 'flower').reduce((a, x) => a + x.amount, 0);
+  const monthItems = items.filter((x) => x.expense_date.startsWith(selectedMonth));
+  const flower = monthItems.filter((x) => x.kind === 'flower').reduce((a, x) => a + x.amount, 0),
+    other = monthItems.filter((x) => x.kind !== 'flower').reduce((a, x) => a + x.amount, 0);
   const exportCsv = () => {
     const rows = [
       [
@@ -163,32 +166,52 @@ export default function ExpensesPage() {
           Đang dùng dữ liệu xem thử. Kết nối Supabase để lưu các khoản thu chi thật.
         </div>
       )}
+      <section className="panel" style={{ marginBottom: 18, padding: 16 }}>
+        <div className="panel-header" style={{ marginBottom: 0 }}>
+          <div>
+            <h2 className="panel-title">Tổng kết tháng {dayjs(`${selectedMonth}-01`).format('MM/YYYY')}</h2>
+            <div className="panel-note">Tổng quan chi phí trong tháng được chọn</div>
+          </div>
+          <LocalizationProvider dateAdapter={AdapterDayjs} adapterLocale="en-gb">
+            <MuiDatePicker
+              label="Chọn tháng"
+              views={['year', 'month']}
+              openTo="month"
+              format="MM/YYYY"
+              value={dayjs(`${selectedMonth}-01`)}
+              maxDate={dayjs().startOf('month')}
+              onChange={(date) => {
+                if (date?.isValid()) {
+                  setSelectedMonth(date.format('YYYY-MM'));
+                  setDay('');
+                  setPage(1);
+                }
+              }}
+              slotProps={{ textField: { size: 'small', sx: { width: 170, '& .MuiInputBase-root': { height: 40 } } } }}
+            />
+          </LocalizationProvider>
+        </div>
+      </section>
       <div className="metric-grid" style={{ marginBottom: 18 }}>
-        {day ? (
-          <Mini label="Số khoản chi trong ngày" val={String(items.filter((x) => x.expense_date === day).length)} note="Tất cả nhóm chi" tone="gold" />
-        ) : (
-          <>
-          <Mini label="Tổng tiền mua hoa" val={money(flower)} note="Hoa tươi nhập mới" tone="green" />
-          <Mini
-            label="Tiền chi khác"
-            val={money(other)}
-            note="Vật dụng, mặt bằng, nhân sự và các khoản khác"
-            tone="coral"
-          />
-          <Mini
-            label="Tổng chi đã ghi"
-            val={money(flower + other)}
-            note="Tiền hoa + các khoản khác"
-            tone="blue"
-          />
-          <Mini
-            label="Số khoản chi"
-            val={String(visible.length)}
-            note="Từng khoản có thể tra cứu riêng"
-            tone="gold"
-          />
-          </>
-        )}
+        <Mini label="Tổng tiền mua hoa" val={money(flower)} note="Hoa tươi nhập mới" tone="green" />
+        <Mini
+          label="Tiền chi khác"
+          val={money(other)}
+          note="Vật dụng, mặt bằng, nhân sự và các khoản khác"
+          tone="coral"
+        />
+        <Mini
+          label="Tổng chi đã ghi"
+          val={money(flower + other)}
+          note="Tiền hoa + các khoản khác"
+          tone="blue"
+        />
+        <Mini
+          label="Số khoản chi"
+          val={String(monthItems.length)}
+          note="Từng khoản có thể tra cứu riêng"
+          tone="gold"
+        />
       </div>
       <section className="panel">
         <div className="toolbar">

@@ -156,6 +156,7 @@ const DEMO_SHIFTS: Shift[] = [
     work_date: '2026-10-12',
     staff_id: 's1',
     hours: 8,
+    hourly_rate: STAFF_HOURLY_RATE,
     shift_name: 'Ca ngày',
     notes: null,
   },
@@ -164,6 +165,7 @@ const DEMO_SHIFTS: Shift[] = [
     work_date: '2026-10-12',
     staff_id: 's2',
     hours: 5,
+    hourly_rate: STAFF_HOURLY_RATE,
     shift_name: 'Ca chiều',
     notes: null,
   },
@@ -172,6 +174,7 @@ const DEMO_SHIFTS: Shift[] = [
     work_date: '2026-10-11',
     staff_id: 's3',
     hours: 6,
+    hourly_rate: STAFF_HOURLY_RATE,
     shift_name: 'Ca ngày',
     notes: null,
   },
@@ -212,26 +215,31 @@ export async function getStaff(): Promise<Staff[]> {
   if (error) throw error;
   return data || [];
 }
-export type StaffPayrollSummary = Record<string, { hours: number; paid: number; paidThrough: string | null }>;
+export type StaffPayrollSummary = Record<
+  string,
+  { hours: number; earned: number; paid: number; paidThrough: string | null }
+>;
 export async function getStaffPayrollSummary(): Promise<StaffPayrollSummary> {
   if (!supabase)
     throw Error(
       'Supabase chưa được cấu hình. Kiểm tra NEXT_PUBLIC_SUPABASE_URL và NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY trong .env.',
     );
   const [{ data: shifts, error: shiftsError }, { data: payments, error: paymentsError }] = await Promise.all([
-    supabase.from('work_shifts').select('staff_id,hours'),
+    supabase.from('work_shifts').select('staff_id,hours,hourly_rate'),
     supabase.from('expenses').select('staff_id,amount,staff_paid_through').eq('category', 'Tiền nhân sự').not('staff_id', 'is', null),
   ]);
   if (shiftsError) throw shiftsError;
   if (paymentsError) throw paymentsError;
   const summary: StaffPayrollSummary = {};
   for (const shift of shifts || []) {
-    const row = (summary[shift.staff_id] ||= { hours: 0, paid: 0, paidThrough: null });
-    row.hours += Number(shift.hours);
+    const row = (summary[shift.staff_id] ||= { hours: 0, earned: 0, paid: 0, paidThrough: null });
+    const hours = Number(shift.hours);
+    row.hours += hours;
+    row.earned += hours * Number(shift.hourly_rate ?? STAFF_HOURLY_RATE);
   }
   for (const payment of payments || []) {
     if (!payment.staff_id) continue;
-    const row = (summary[payment.staff_id] ||= { hours: 0, paid: 0, paidThrough: null });
+    const row = (summary[payment.staff_id] ||= { hours: 0, earned: 0, paid: 0, paidThrough: null });
     row.paid += Number(payment.amount);
     if (payment.staff_paid_through && (!row.paidThrough || payment.staff_paid_through > row.paidThrough)) {
       row.paidThrough = payment.staff_paid_through;
@@ -422,12 +430,15 @@ export async function deleteStaff(id: string) {
   if (!supabase)
     throw Error('Đang ở chế độ xem thử. Hãy kết nối Supabase trong .env.local để lưu dữ liệu.');
   const [{ data: shifts, error: shiftsError }, { data: payments, error: paymentsError }] = await Promise.all([
-    supabase.from('work_shifts').select('hours').eq('staff_id', id),
+    supabase.from('work_shifts').select('hours,hourly_rate').eq('staff_id', id),
     supabase.from('expenses').select('amount').eq('staff_id', id).eq('category', 'Tiền nhân sự'),
   ]);
   if (shiftsError) throw shiftsError;
   if (paymentsError) throw paymentsError;
-  const earned = (shifts || []).reduce((sum, shift) => sum + Number(shift.hours) * STAFF_HOURLY_RATE, 0);
+  const earned = (shifts || []).reduce(
+    (sum, shift) => sum + Number(shift.hours) * Number(shift.hourly_rate ?? STAFF_HOURLY_RATE),
+    0,
+  );
   const paid = (payments || []).reduce((sum, payment) => sum + Number(payment.amount), 0);
   if (paid < earned) throw Error('Chỉ có thể xóa nhân sự sau khi đã thanh toán đủ tiền công.');
   const { error } = await supabase.from('staff').update({ active: false }).eq('id', id);
@@ -437,6 +448,7 @@ export async function addShift(input: {
   work_date: string;
   staff_id: string;
   hours: number;
+  hourly_rate: number;
   shift_name: string | null;
   notes: string;
 }) {

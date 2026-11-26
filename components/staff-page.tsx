@@ -24,7 +24,7 @@ import MuiFormControl from '@mui/material/FormControl';
 import MuiInputLabel from '@mui/material/InputLabel';
 import MuiSelect from '@mui/material/Select';
 import MuiMenuItem from '@mui/material/MenuItem';
-import { DateField, Heading, Modal, Page } from './ui';
+import { DateField, Heading, Modal, MoneyField, Page } from './ui';
 import { useApp } from './providers';
 import {
   addShift,
@@ -41,7 +41,7 @@ import {
   updateShift,
   updateStaff,
 } from '@/lib/data';
-import { Expense, money, paymentMethods, Shift, Staff, shortDate, STAFF_HOURLY_RATE } from '@/lib/types';
+import { Expense, money, parseMoneyInput, paymentMethods, Shift, Staff, shortDate, STAFF_HOURLY_RATE } from '@/lib/types';
 import { isSupabaseConfigured } from '@/lib/supabase';
 const today = () => new Date().toISOString().slice(0, 10);
 export default function StaffPage() {
@@ -58,7 +58,9 @@ export default function StaffPage() {
   const [selectedStaff, setSelectedStaff] = useState<Staff | null>(null);
   const [staffShifts, setStaffShifts] = useState<Shift[]>([]);
   const [loadingStaffShifts, setLoadingStaffShifts] = useState(false);
-  const [payroll, setPayroll] = useState<Record<string, { hours: number; paid: number; paidThrough: string | null }>>({});
+  const [payroll, setPayroll] = useState<
+    Record<string, { hours: number; earned: number; paid: number; paidThrough: string | null }>
+  >({});
   const [staffPayments, setStaffPayments] = useState<Expense[]>([]);
   const [editingCoverage, setEditingCoverage] = useState<Expense | null>(null);
   const [coverageBusy, setCoverageBusy] = useState(false);
@@ -97,6 +99,7 @@ export default function StaffPage() {
           work_date: String(f.get('work_date')),
           staff_id: String(f.get('staff_id')),
           hours: Number(f.get('hours')),
+          hourly_rate: parseMoneyInput(f.get('hourly_rate')),
           shift_name: String(f.get('shift_name') || '') || null,
           notes: String(f.get('notes') || ''),
         };
@@ -168,10 +171,14 @@ export default function StaffPage() {
     }
   }
   const staffHours = staffShifts.reduce((sum, shift) => sum + shift.hours, 0);
+  const staffEarned = staffShifts.reduce(
+    (sum, shift) => sum + shift.hours * (shift.hourly_rate ?? STAFF_HOURLY_RATE),
+    0,
+  );
   const activeStaff = staff.filter((person) => person.active);
-  const owedFor = (person: Staff) => Math.max(0, (payroll[person.id]?.hours || 0) * STAFF_HOURLY_RATE - (payroll[person.id]?.paid || 0));
+  const owedFor = (person: Staff) => Math.max(0, (payroll[person.id]?.earned || 0) - (payroll[person.id]?.paid || 0));
   const selectedOwed = selectedStaff
-    ? Math.max(0, staffHours * STAFF_HOURLY_RATE - (payroll[selectedStaff.id]?.paid || 0))
+    ? Math.max(0, staffEarned - (payroll[selectedStaff.id]?.paid || 0))
     : 0;
   const selectedPaidThrough = selectedStaff ? payroll[selectedStaff.id]?.paidThrough : null;
   async function savePaymentCoverage(e: FormEvent<HTMLFormElement>) {
@@ -347,6 +354,7 @@ export default function StaffPage() {
                   <th>Nhân sự</th>
                   <th>Ca</th>
                   <th>Giờ</th>
+                  <th>Đơn giá</th>
                   <th>Thao tác</th>
                 </tr>
               </thead>
@@ -359,6 +367,7 @@ export default function StaffPage() {
                       <td>
                         <b>{s.hours}</b>
                       </td>
+                      <td>{money(s.hourly_rate ?? STAFF_HOURLY_RATE)}/giờ</td>
                       <td>
                         <div className="staff-actions">
                           <button
@@ -416,7 +425,7 @@ export default function StaffPage() {
                   {loadingStaffShifts ? <CircularProgress size={20} /> : money(selectedOwed)}
                 </Typography>
                 <Typography variant="caption" color="text.secondary">
-                  Đã trả {money(payroll[selectedStaff?.id || '']?.paid || 0)} · Đơn giá {money(STAFF_HOURLY_RATE)} / giờ
+                  Đã trả {money(payroll[selectedStaff?.id || '']?.paid || 0)} · Tiền công tính theo đơn giá từng ca
                 </Typography>
                 <Typography variant="caption" display="block" color="text.secondary">
                   Đã thanh toán đến {selectedPaidThrough ? shortDate(selectedPaidThrough) : 'chưa ghi nhận mốc ngày'}
@@ -432,7 +441,7 @@ export default function StaffPage() {
               <Table stickyHeader size="small" aria-label={`Chi tiết ca làm của ${selectedStaff?.name}`}>
                 <TableHead>
                   <TableRow>
-                    <TableCell>Ngày</TableCell><TableCell>Ca</TableCell><TableCell align="right">Số giờ</TableCell><TableCell align="right">Tiền công</TableCell><TableCell>Trạng thái</TableCell>
+                    <TableCell>Ngày</TableCell><TableCell>Ca</TableCell><TableCell align="right">Số giờ</TableCell><TableCell align="right">Đơn giá/giờ</TableCell><TableCell align="right">Tiền công</TableCell><TableCell>Trạng thái</TableCell>
                   </TableRow>
                 </TableHead>
                 <TableBody>
@@ -441,7 +450,8 @@ export default function StaffPage() {
                       <TableCell>{shortDate(shift.work_date)}</TableCell>
                       <TableCell>{shift.shift_name || '—'}</TableCell>
                       <TableCell align="right">{shift.hours}</TableCell>
-                      <TableCell align="right">{money(shift.hours * STAFF_HOURLY_RATE)}</TableCell>
+                      <TableCell align="right">{money(shift.hourly_rate ?? STAFF_HOURLY_RATE)}</TableCell>
+                      <TableCell align="right">{money(shift.hours * (shift.hourly_rate ?? STAFF_HOURLY_RATE))}</TableCell>
                       <TableCell>
                         <span className={`status ${selectedPaidThrough && shift.work_date <= selectedPaidThrough ? 'paid' : 'deposit'}`}>
                           {selectedPaidThrough && shift.work_date <= selectedPaidThrough ? 'Đã thanh toán' : 'Chưa thanh toán'}
@@ -565,16 +575,15 @@ export default function StaffPage() {
               ) : (
                 <>
                   <div className="field">
-                    <label>Nhân sự</label>
                     <MuiFormControl size="small" fullWidth required className="form-mui-control">
-                    <MuiInputLabel id="shift-staff-label">Nhân sự</MuiInputLabel>
-                    <MuiSelect name="staff_id" labelId="shift-staff-label" label="Nhân sự" required defaultValue={editingShift?.staff_id || ''}>
-                      {activeStaff.map((x) => (
-                        <MuiMenuItem key={x.id} value={x.id}>
-                          {x.name}
-                        </MuiMenuItem>
-                      ))}
-                    </MuiSelect>
+                      <MuiInputLabel id="shift-staff-label">Nhân sự</MuiInputLabel>
+                      <MuiSelect name="staff_id" labelId="shift-staff-label" label="Nhân sự" required defaultValue={editingShift?.staff_id || ''}>
+                        {activeStaff.map((x) => (
+                          <MuiMenuItem key={x.id} value={x.id}>
+                            {x.name}
+                          </MuiMenuItem>
+                        ))}
+                      </MuiSelect>
                     </MuiFormControl>
                   </div>
                   <DateField label="Ngày làm" name="work_date" defaultValue={editingShift?.work_date || today()} required />
@@ -583,12 +592,18 @@ export default function StaffPage() {
                     name="hours"
                     type="number"
                     min="0"
-                    step="0.5"
+                    step="0.01"
                     defaultValue={editingShift ? String(editingShift.hours) : undefined}
                     required
                   />
+                  <MoneyField
+                    label="Đơn giá theo giờ"
+                    name="hourly_rate"
+                    defaultValue={String(editingShift?.hourly_rate ?? STAFF_HOURLY_RATE)}
+                    key={`shift-hourly-rate-${editingShift?.id || 'new'}`}
+                    required
+                  />
                   <div className="field">
-                    <label>Ca làm</label>
                     <MuiFormControl size="small" fullWidth className="form-mui-control">
                       <MuiInputLabel id="shift-name-label">Ca làm</MuiInputLabel>
                       <MuiSelect name="shift_name" labelId="shift-name-label" label="Ca làm" defaultValue={editingShift ? editingShift.shift_name || '' : 'Ca sáng'}>

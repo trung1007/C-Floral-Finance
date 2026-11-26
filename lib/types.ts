@@ -36,6 +36,7 @@ export type Shift = {
   work_date: string;
   staff_id: string;
   hours: number;
+  hourly_rate: number;
   shift_name: string | null;
   notes: string | null;
 };
